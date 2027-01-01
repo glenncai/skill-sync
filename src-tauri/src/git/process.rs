@@ -135,22 +135,70 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
-    fn child_runs_without_console() {
+    fn child_runs_without_visible_console() {
         const MARKER: &str = "SKILL_SYNC_TEST_NO_CONSOLE";
-        if std::env::var_os(MARKER).is_some() {
+        if let Some(parent_pid) = std::env::var_os(MARKER) {
+            use std::ffi::c_void;
+
             #[link(name = "kernel32")]
             unsafe extern "system" {
-                #[link_name = "GetConsoleCP"]
-                fn get_console_cp() -> u32;
+                #[link_name = "GetConsoleWindow"]
+                fn get_console_window() -> *mut c_void;
+                #[link_name = "GetConsoleProcessList"]
+                fn get_console_process_list(process_ids: *mut u32, process_count: u32) -> u32;
             }
-            assert_eq!(unsafe { get_console_cp() }, 0);
+            #[link(name = "user32")]
+            unsafe extern "system" {
+                #[link_name = "IsWindowVisible"]
+                fn is_window_visible(window: *mut c_void) -> i32;
+            }
+
+            // CREATE_NO_WINDOW may retain a windowless console with a valid code page.
+            // Also accept a non-visible pseudoconsole window, but never a visible one.
+            let window = unsafe { get_console_window() };
+            assert!(
+                window.is_null() || unsafe { is_window_visible(window) } == 0,
+                "background process created or inherited a visible console window"
+            );
+
+            // A hidden runner console could otherwise make the test pass even if
+            // CREATE_NO_WINDOW were removed. Check that the parent is not attached.
+            let parent_pid = parent_pid.to_str().unwrap().parse::<u32>().unwrap();
+            let mut process_ids = vec![0_u32; 16];
+            loop {
+                let count = unsafe {
+                    get_console_process_list(
+                        process_ids.as_mut_ptr(),
+                        process_ids.len().try_into().unwrap(),
+                    )
+                } as usize;
+                if count > process_ids.len() {
+                    process_ids.resize(count, 0);
+                    continue;
+                }
+                if count == 0 {
+                    assert!(
+                        window.is_null(),
+                        "failed to inspect attached console processes: {}",
+                        std::io::Error::last_os_error()
+                    );
+                }
+                assert!(
+                    !process_ids[..count].contains(&parent_pid),
+                    "background process inherited the parent console"
+                );
+                break;
+            }
             return;
         }
 
         let result = output(
             Command::new(std::env::current_exe().unwrap())
-                .args(["--exact", "git::process::tests::child_runs_without_console"])
-                .env(MARKER, "1"),
+                .args([
+                    "--exact",
+                    "git::process::tests::child_runs_without_visible_console",
+                ])
+                .env(MARKER, std::process::id().to_string()),
             "test",
         )
         .unwrap();
