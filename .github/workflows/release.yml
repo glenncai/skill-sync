@@ -1,11 +1,10 @@
 name: Release
 
 on:
-  push:
-    tags: ["v*"]
+  workflow_dispatch:
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release
   cancel-in-progress: false
 
 permissions:
@@ -15,8 +14,43 @@ env:
   HUSKY: "0"
 
 jobs:
+  prepare:
+    name: Prepare release version
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - name: Require main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Release must be run on the main branch."
+          exit 1
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Resolve and verify version
+        id: version
+        shell: bash
+        run: |
+          tag="v$(node -p 'require("./package.json").version')"
+          node scripts/verify-release-version.mjs "$tag"
+          git check-ref-format "refs/tags/$tag"
+          prerelease=false
+          if [[ "${tag%%+*}" == *-* ]]; then
+            prerelease=true
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+
   native-test:
     name: Verify release (${{ matrix.name }})
+    needs: prepare
     strategy:
       fail-fast: false
       matrix:
@@ -33,6 +67,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
       - name: Install Linux build dependencies
         if: runner.os == 'Linux'
         run: |
@@ -53,9 +90,6 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - name: Verify release version
-        if: runner.os == 'Linux'
-        run: node scripts/verify-release-version.mjs "$GITHUB_REF_NAME"
       - name: Check frontend
         if: runner.os == 'Linux'
         run: npm run check:frontend
@@ -71,11 +105,73 @@ jobs:
       - name: Verify OpenCode v1 and v2 discovery
         run: npm run verify:opencode:matrix
 
+  tag-and-release:
+    name: Create tag and draft release
+    needs: [prepare, native-test]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    outputs:
+      release-id: ${{ steps.release.outputs.release-id }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+      - name: Ensure tag and draft release
+        id: release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          releases=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
+            jq -sc --arg tag "$TAG" '[.[][] | select(.tag_name == $tag)]')
+          count=$(jq 'length' <<< "$releases")
+          if [[ "$count" -gt 1 ]] || jq -e 'any(.[]; .draft == false)' <<< "$releases" > /dev/null; then
+            echo "::error::A published or ambiguous release already exists for $TAG."
+            exit 1
+          fi
+
+          remote_tag=$(git ls-remote --refs origin "refs/tags/$TAG")
+          if [[ -n "$remote_tag" ]]; then
+            git fetch --no-tags origin "refs/tags/$TAG"
+            if [[ "$(git rev-parse 'FETCH_HEAD^{commit}')" != "$GITHUB_SHA" ]]; then
+              echo "::error::Tag $TAG already points to a different commit."
+              exit 1
+            fi
+          else
+            if [[ "$count" -ne 0 ]]; then
+              echo "::error::Draft release $TAG exists without a corresponding tag."
+              exit 1
+            fi
+            git push origin "$GITHUB_SHA:refs/tags/$TAG"
+          fi
+
+          if [[ "$count" -eq 1 ]]; then
+            release_id=$(jq -r '.[0].id' <<< "$releases")
+          else
+            release_id=$(gh api --method POST "repos/$GITHUB_REPOSITORY/releases" \
+              -f tag_name="$TAG" \
+              -f target_commitish="$GITHUB_SHA" \
+              -f name="Skill Sync $TAG" \
+              -f body="See the assets below to download this version." \
+              -F draft=true \
+              -F prerelease="$PRERELEASE" \
+              --jq '.id')
+          fi
+          if [[ ! "$release_id" =~ ^[0-9]+$ ]]; then
+            echo "::error::Could not resolve the draft release ID."
+            exit 1
+          fi
+          echo "release-id=$release_id" >> "$GITHUB_OUTPUT"
+
   bundle:
     name: Bundle ${{ matrix.name }}
     permissions:
       contents: write
-    needs: native-test
+    needs: [prepare, tag-and-release]
     strategy:
       fail-fast: false
       matrix:
@@ -92,6 +188,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
       - name: Install Linux build dependencies
         if: runner.os == 'Linux'
         run: |
@@ -114,9 +213,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: Skill Sync ${{ github.ref_name }}
-          releaseBody: See the assets below to download this version.
+          releaseId: ${{ needs.tag-and-release.outputs.release-id }}
+          tagName: ${{ needs.prepare.outputs.tag }}
           releaseDraft: true
-          prerelease: ${{ contains(github.ref_name, '-') }}
+          prerelease: ${{ needs.prepare.outputs.prerelease }}
           args: ${{ matrix.args }}
