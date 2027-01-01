@@ -46,7 +46,13 @@ fn run(
         .stdout(stdout.try_clone().map_err(failure)?)
         .stderr(stderr.try_clone().map_err(failure)?)
         .env("GIT_TERMINAL_PROMPT", "0");
-    let mut child = command.group_spawn().map_err(failure)?;
+    let mut group = command.group();
+    #[cfg(windows)]
+    {
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        group.creation_flags(CREATE_NO_WINDOW);
+    }
+    let mut child = group.spawn().map_err(failure)?;
     let started = Instant::now();
     let status = loop {
         match child.try_wait() {
@@ -125,6 +131,35 @@ mod tests {
             c.args(["-NoProfile", "-Command", "Start-Sleep -Seconds 30"]);
             c
         }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn child_runs_without_console() {
+        const MARKER: &str = "SKILL_SYNC_TEST_NO_CONSOLE";
+        if std::env::var_os(MARKER).is_some() {
+            #[link(name = "kernel32")]
+            unsafe extern "system" {
+                #[link_name = "GetConsoleCP"]
+                fn get_console_cp() -> u32;
+            }
+            assert_eq!(unsafe { get_console_cp() }, 0);
+            return;
+        }
+
+        let result = output(
+            Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", "git::process::tests::child_runs_without_console"])
+                .env(MARKER, "1"),
+            "test",
+        )
+        .unwrap();
+        let stdout = String::from_utf8_lossy(&result.stdout);
+        assert!(
+            result.status.success() && stdout.contains("1 passed"),
+            "{stdout}\n{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
     }
 
     #[test]
