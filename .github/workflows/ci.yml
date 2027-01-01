@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  HUSKY: "0"
+
+jobs:
+  native-quality:
+    name: Native quality (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x86_64
+            os: ubuntu-24.04
+            components: clippy,rustfmt
+          - name: macOS Apple Silicon
+            os: macos-latest
+            components: clippy
+          - name: Windows
+            os: windows-latest
+            components: clippy
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: ${{ matrix.components }}
+      - run: npm ci
+      - name: Check frontend
+        if: runner.os == 'Linux'
+        run: npm run check:frontend
+      - name: Check Rust formatting
+        if: runner.os == 'Linux'
+        run: cargo fmt --all --check
+        working-directory: src-tauri
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libxdo-dev \
+            libssl-dev \
+            patchelf \
+            xdg-utils
+      - name: Check Rust with Clippy
+        run: cargo clippy --locked --all-targets --all-features -- -D warnings
+        working-directory: src-tauri
+      - name: Run Rust tests
+        run: cargo test --locked --all-features
+        working-directory: src-tauri
+      - name: Verify OpenCode v1 and v2 discovery
+        run: npm run verify:opencode:matrix
+      - name: Build native application
+        run: npm run tauri build -- --no-bundle
