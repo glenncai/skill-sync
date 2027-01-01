@@ -18,7 +18,7 @@ export type Operation =
 export function useAppController() {
   const [snapshot, setSnapshot] = useState<AppSnapshot | null>(null);
   const [error, setError] = useState<CommandError | null>(null);
-  const [operation, setOperation] = useState<Operation | null>(null);
+  const [request, setRequest] = useState<{ kind: Operation; background: boolean } | null>(null);
   const [transferId, setTransferId] = useState<number | null>(null);
   const [choosing, setChoosing] = useState(false);
   const [verified, setVerified] = useState(false);
@@ -43,29 +43,33 @@ export function useAppController() {
 
   // The ref changes synchronously, before React renders disabled controls. Reads,
   // mutations and focus refreshes therefore share one request boundary.
-  const start = useCallback((kind: Operation, work: () => Promise<void>) => {
+  const start = useCallback((kind: Operation, work: () => Promise<void>, background = false) => {
     if (inFlight.current) return inFlight.current;
-    setOperation(kind);
-    const request = Promise.resolve()
+    setRequest({ kind, background });
+    const pending = Promise.resolve()
       .then(work)
       .finally(() => {
         inFlight.current = null;
-        setOperation(null);
+        setRequest(null);
       });
-    inFlight.current = request;
-    return request;
+    inFlight.current = pending;
+    return pending;
   }, []);
 
   const refresh = useCallback(
-    () =>
-      start("refresh", async () => {
-        invalidate();
-        try {
-          apply(await getAppSnapshot());
-        } catch (reason) {
-          setError(commandError(reason));
-        }
-      }),
+    (background = false) =>
+      start(
+        "refresh",
+        async () => {
+          invalidate();
+          try {
+            apply(await getAppSnapshot());
+          } catch (reason) {
+            setError(commandError(reason));
+          }
+        },
+        background,
+      ),
     [apply, invalidate, start],
   );
 
@@ -134,12 +138,20 @@ export function useAppController() {
 
   useEffect(() => {
     const timer = window.setTimeout(() => void refresh(), 0);
-    const onFocus = () => {
-      if (!inFlight.current && !dialogOpen.current) void refresh();
+    let refreshOnFocus = false;
+    const onBlur = () => {
+      refreshOnFocus = !inFlight.current && !dialogOpen.current;
     };
+    const onFocus = () => {
+      const shouldRefresh = refreshOnFocus;
+      refreshOnFocus = false;
+      if (shouldRefresh && !inFlight.current && !dialogOpen.current) void refresh(true);
+    };
+    window.addEventListener("blur", onBlur);
     window.addEventListener("focus", onFocus);
     return () => {
       window.clearTimeout(timer);
+      window.removeEventListener("blur", onBlur);
       window.removeEventListener("focus", onFocus);
     };
   }, [refresh]);
@@ -147,8 +159,8 @@ export function useAppController() {
   return {
     snapshot,
     error,
-    operation,
-    busy: operation !== null || choosing,
+    operation: request && !request.background ? request.kind : null,
+    busy: request !== null || choosing,
     verified,
     refresh,
     run,

@@ -17,4 +17,4 @@ The release workflow verifies package and crate versions, runs frontend and form
 - macOS Apple Silicon DMG, built on `macos-latest`
 - Windows NSIS installer and MSI installer, built on `windows-latest`
 
-Review the draft release, install each platform artifact, and complete the [native configuration smoke checks](unified-configuration.md#verification) before publishing it. Intel Macs, WSL, Linux ARM, and RPM-based distributions are intentionally unsupported. All installers are currently unsigned, so macOS Gatekeeper and Windows SmartScreen may show warnings.
+Review the draft release, install each platform artifact, and complete the [native configuration smoke checks](unified-configuration.md#verification) before publishing it. On Windows, drag the title bar and switch apps; background Git refreshes must not open console windows or show a refresh banner. Intel Macs, WSL, Linux ARM, and RPM-based distributions are intentionally unsupported. All installers are currently unsigned, so macOS Gatekeeper and Windows SmartScreen may show warnings.

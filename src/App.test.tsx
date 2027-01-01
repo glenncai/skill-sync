@@ -501,6 +501,51 @@ describe("App", () => {
     );
   });
 
+  it("ignores repeated focus and resize events without losing focus", async () => {
+    invokeMock.mockResolvedValueOnce(snapshot());
+    render(<App />);
+    await screen.findByRole("button", { name: "Pull" });
+    await act(() => {
+      fireEvent.focus(window);
+      fireEvent.resize(window);
+      fireEvent.focus(window);
+      return Promise.resolve();
+    });
+    expect(invokeMock).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("Refreshing Skill Sync…")).toBeNull();
+  });
+
+  it("refreshes silently after leaving an idle window and returning", async () => {
+    let release!: (value: AppSnapshot) => void;
+    const pending = new Promise<AppSnapshot>((resolve) => {
+      release = resolve;
+    });
+    invokeMock.mockResolvedValueOnce(snapshot());
+    invokeMock.mockReturnValueOnce(pending);
+    render(<App />);
+    const pull = await screen.findByRole<HTMLButtonElement>("button", { name: "Pull" });
+    await waitFor(() => expect(pull.disabled).toBe(false));
+    fireEvent.blur(window);
+    fireEvent.focus(window);
+    await waitFor(() => expect(invokeMock).toHaveBeenCalledTimes(2));
+    expect(pull.disabled).toBe(true);
+    expect(screen.queryByText("Refreshing Skill Sync…")).toBeNull();
+    fireEvent.blur(window);
+    fireEvent.focus(window);
+    await act(async () => {
+      const initial = snapshot();
+      release(snapshot({ repository: { ...initial.repository!, behind: 1 } }));
+      await pending;
+    });
+    await screen.findByText("1 behind");
+    expect(pull.disabled).toBe(false);
+    await act(() => {
+      fireEvent.focus(window);
+      return Promise.resolve();
+    });
+    expect(invokeMock).toHaveBeenCalledTimes(2);
+  });
+
   it("serializes refreshes with mutations and coalesces focus events", async () => {
     let release!: (value: AppSnapshot) => void;
     const pending = new Promise<AppSnapshot>((resolve) => {
@@ -514,6 +559,7 @@ describe("App", () => {
     const pull = screen.getByRole<HTMLButtonElement>("button", { name: "Pull" });
     expect(pull.disabled).toBe(true);
     fireEvent.click(pull);
+    fireEvent.blur(window);
     fireEvent.focus(window);
     fireEvent.focus(window);
     expect(invokeMock).toHaveBeenCalledTimes(2);
@@ -577,6 +623,7 @@ describe("App", () => {
     dialogMock.mockReturnValueOnce(pending);
     render(<App />);
     fireEvent.click(await screen.findByRole("button", { name: "Change" }));
+    fireEvent.blur(window);
     fireEvent.focus(window);
     expect(invokeMock).toHaveBeenCalledTimes(1);
     await act(async () => {
