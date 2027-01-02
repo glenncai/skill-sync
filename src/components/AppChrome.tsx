@@ -1,5 +1,7 @@
 import { AlertCircle, CheckCircle2, LoaderCircle, RefreshCw, X } from "lucide-react";
+import { useState } from "react";
 import type { ReactNode } from "react";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import type { Operation } from "@/hooks/useAppController";
 import type { CommandError } from "@/types";
 
@@ -33,15 +35,60 @@ const completeLabels: Record<Operation, string> = {
   project: "Project bindings updated",
 };
 
+const PROJECT_REPOSITORY_URL = "https://github.com/glenncai/skill-sync";
+
 export function AppHeader({ children }: Readonly<{ children?: ReactNode }>) {
+  const [openingRepository, setOpeningRepository] = useState(false);
+  const [repositoryError, setRepositoryError] = useState(false);
+
+  async function openRepository() {
+    setOpeningRepository(true);
+    setRepositoryError(false);
+    try {
+      await openUrl(PROJECT_REPOSITORY_URL);
+    } catch {
+      setRepositoryError(true);
+    } finally {
+      setOpeningRepository(false);
+    }
+  }
+
   return (
     <header className="app-header">
       <div className="header-inner">
         <div className="brand">
-          <img alt="" src="/skill-sync-icon.png" />
+          <img alt="" src="/skill-sync-icon.svg" />
           <b>Skill Sync</b>
         </div>
-        <div className="header-actions">{children}</div>
+        <div className="header-actions">
+          {children}
+          <div className="github-action">
+            <button
+              type="button"
+              className="quiet github-button"
+              aria-label="Open Skill Sync on GitHub"
+              title="Open Skill Sync on GitHub"
+              aria-busy={openingRepository}
+              disabled={openingRepository}
+              onClick={() => void openRepository()}
+            >
+              <img src="/github-mark.svg" alt="" width={20} height={20} />
+            </button>
+            {repositoryError && (
+              <div className="github-error" role="alert">
+                <span>Could not open GitHub. Try again.</span>
+                <button
+                  type="button"
+                  className="quiet"
+                  aria-label="Dismiss GitHub error"
+                  onClick={() => setRepositoryError(false)}
+                >
+                  <X size={16} aria-hidden="true" />
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
     </header>
   );

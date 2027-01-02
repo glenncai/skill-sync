@@ -80,6 +80,16 @@ VS Code recommends ESLint, Stylelint, Prettier, SonarQube for IDE, Tauri, and ru
 
 From the repository root, run `npm run verify:opencode:matrix` for real OpenCode v1/v2 discovery checks. See [the validation guide](opencode-commands.md#checks) for test scope. The Rust suite also tests native command validation, preset link lifecycles, and unified import/deployment planning. Run the [unified configuration smoke checks](unified-configuration.md#verification) and [Qoder client checks](qoder.md#validation) separately.
 
+## Application icons
+
+The canonical vector artwork is `public/skill-sync-icon.svg`, used by the app header, favicon, and README. Regenerate desktop icons after updating it:
+
+```sh
+npm run tauri icon -- public/skill-sync-icon.svg
+```
+
+Keep the desktop PNG, ICO, and ICNS assets under `src-tauri/icons`. The GitHub mark is from [GitHub Octicons](https://github.com/primer/octicons) (MIT).
+
 ## CI
 
 The **Release** workflow runs CI automatically for every push to `main`. To check another branch manually without preparing a release, open GitHub **Actions → CI → Run workflow** and select the branch to check. Both workflows check three platforms: Ubuntu 24.04 x86_64, macOS Apple Silicon, and Windows.

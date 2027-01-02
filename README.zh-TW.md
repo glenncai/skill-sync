@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/skill-sync-icon.png" width="112" alt="Skill Sync 圖示">
+  <img src="public/skill-sync-icon.svg" width="112" alt="Skill Sync 圖示">
 </p>
 
 <h1 align="center">Skill Sync</h1>
