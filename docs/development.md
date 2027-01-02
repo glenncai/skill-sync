@@ -82,11 +82,11 @@ From the repository root, run `npm run verify:opencode:matrix` for real OpenCode
 
 ## CI
 
-Open GitHub **Actions → CI → Run workflow** and select the branch to check. CI uses three native jobs: Ubuntu 24.04 x86_64, macOS Apple Silicon, and Windows.
+The **Release** workflow runs CI automatically for every push to `main`. To check another branch manually without preparing a release, open GitHub **Actions → CI → Run workflow** and select the branch to check. Both workflows check three platforms: Ubuntu 24.04 x86_64, macOS Apple Silicon, and Windows.
 
 | Checks                                                                 | Runners             |
 | ---------------------------------------------------------------------- | ------------------- |
 | Frontend checks and rustfmt                                            | Ubuntu only         |
 | Clippy, Rust tests, OpenCode v1/v2 discovery, native application build | All three platforms |
 
-Each native build runs `npm run build` through Tauri's `beforeBuildCommand`, including TypeScript checks and the frontend build. See [releasing](releasing.md) for tag-triggered release builds.
+Each native build runs `npm run build` through Tauri's `beforeBuildCommand`, including TypeScript checks and the frontend build. See [releasing](releasing.md) for automatic release builds and version handling.
