@@ -34,8 +34,19 @@ export default function SkillDirectories({
     ...snapshot.orphanLinks.map((link) => link.target),
   ]);
   return (
-    <details className="card directory-settings">
-      <summary>Skill directories and Git</summary>
+    <section className="card directory-settings" aria-labelledby="directory-heading">
+      <h2 id="directory-heading">Skill directories and Git</h2>
+      <div className="git-setting">
+        <div>
+          <b>Git executable</b>
+          <code>{snapshot.git.executable ?? "Not found"}</code>
+          {snapshot.git.version && <small>{snapshot.git.version}</small>}
+        </div>
+        <button disabled={busy} onClick={() => void chooseGit()}>
+          Change Git executable
+        </button>
+      </div>
+      <h3>Skill directories</h3>
       <p className="hint">
         Each switch manages one directory link. Agents may also discover skills in other
         directories.
@@ -115,16 +126,6 @@ export default function SkillDirectories({
           Add directory
         </button>
       </form>
-      <div className="git-setting">
-        <div>
-          <b>Git executable</b>
-          <code>{snapshot.git.executable ?? "Not found"}</code>
-          {snapshot.git.version && <small>{snapshot.git.version}</small>}
-        </div>
-        <button disabled={busy} onClick={() => void chooseGit()}>
-          Change Git executable
-        </button>
-      </div>
-    </details>
+    </section>
   );
 }

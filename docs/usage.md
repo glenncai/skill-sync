@@ -1,5 +1,9 @@
 # Using Skill Sync
 
+## First launch
+
+Choose **Clone a repository** to download a library, **Use existing repository** to open a local checkout, or **I don't have a repository yet** for instructions. Git detection is automatic; open **Settings** to select a different Git executable. After connecting, use **Agent configuration** for scope-based synchronization and import, **Skills & commands** for legacy links, and **Settings** for custom directories and Git. Operation progress and errors appear in the persistent status area at the bottom of the window.
+
 ## Library content
 
 For global and project configuration, imports, metadata overrides, and shared commands, see [Unified agent configuration](unified-configuration.md). This guide covers Git setup and legacy directory switches.
@@ -37,7 +41,7 @@ The app provides these local destinations:
 | GitHub Copilot | `~/.copilot/skills/`         | Personal skills for VS Code Copilot and compatible Copilot clients     |
 | Qoder          | `~/.qoder/skills/`           | Qoder IDE and Qoder CLI                                                |
 
-The table is a set of presets, not a limit on supported agents. In **Skill directories and Git**, add a label and the absolute skill-directory path documented by another local agent. Custom directories must be distinct and outside the library. Remove their managed links before removing a directory from settings; removing settings never deletes its files.
+The table is a set of presets, not a limit on supported agents. In **Settings**, under **Skill directories and Git**, add a label and the absolute skill-directory path documented by another local agent. Custom directories must be distinct and outside the library. Remove their managed links before removing a directory from settings; removing settings never deletes its files.
 
 A switch reports the link in that directory. Turning off the OpenCode link, for example, does not stop OpenCode from finding the same skill through a shared or Claude directory. Choose one applicable destination where possible to avoid duplicate discovery. Skill Sync does not modify agent permissions or activation settings.
 
@@ -57,7 +61,7 @@ GitHub, GitLab.com, and self-hosted GitLab work through system Git. Configure SS
 
 **Push commits** uses the repository’s Git push settings. When the push destination differs from the repository URL, the app lists it under **Push to**. Review the list if Git settings change. Commit changes with your usual Git workflow first. **Pull** requires a clean working tree and fast-forward updates. Resolve divergent branches outside the app. The app refuses to substitute a parent Git repository if the configured clone loses its Git metadata.
 
-Git shares content; links, deployment ownership, and project bindings remain local. Configure each computer. **Pull** reconciles enabled unified scopes after a successful Git update. If a mutation and its recovery snapshot fail, refresh successfully before making further changes. Git's executable can be reselected in setup or **Skill directories and Git**.
+Git shares content; links, deployment ownership, and project bindings remain local. Configure each computer. **Pull** reconciles enabled unified scopes after a successful Git update. If a mutation and its recovery snapshot fail, refresh successfully before making further changes. Git's executable can be reselected in **Settings** during setup or after connecting a library.
 
 ## Legacy links and recovery
 

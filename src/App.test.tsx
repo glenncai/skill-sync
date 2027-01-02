@@ -92,6 +92,114 @@ describe("App", () => {
     dialogMock.mockReset();
   });
 
+  it("keeps setup choices clear and preserves a clone draft across settings and refresh", async () => {
+    const initial = snapshot({ repository: null });
+    invokeMock.mockResolvedValueOnce(initial);
+    render(<App />);
+    await screen.findByText("Welcome to Skill Sync");
+    expect(screen.getByText("Git detected")).toBeTruthy();
+    expect(screen.queryByLabelText("Repository URL")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /I don't have a repository yet/ }));
+    expect(screen.getByText("Create your own library")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Connect a repository" }));
+    fireEvent.change(screen.getByLabelText("Repository URL"), {
+      target: { value: "https://example.com/library.git" },
+    });
+    fireEvent.change(screen.getByLabelText("Empty local folder"), {
+      target: { value: "/library" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Git settings" }));
+    expect(screen.getByText("Git executable")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Back to setup" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clone a repository" }));
+    const footer = screen.getByLabelText("Application status");
+    let finish!: (value: AppSnapshot) => void;
+    const pending = new Promise<AppSnapshot>((resolve) => {
+      finish = resolve;
+    });
+    invokeMock.mockReturnValueOnce(pending);
+    fireEvent.click(screen.getByRole("button", { name: "Refresh Skill Sync" }));
+    expect(await screen.findByText("Refreshing Skill Sync…")).toBeTruthy();
+    expect(screen.getByLabelText("Application status")).toBe(footer);
+    expect(screen.getByLabelText<HTMLInputElement>("Repository URL").value).toBe(
+      "https://example.com/library.git",
+    );
+    expect(screen.getByLabelText<HTMLInputElement>("Repository URL").disabled).toBe(false);
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: "Clone repository" }).disabled,
+    ).toBe(true);
+    await act(async () => {
+      finish(initial);
+      await pending;
+    });
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: "Clone repository" }).disabled,
+    ).toBe(false);
+    expect(screen.getByLabelText("Application status")).toBe(footer);
+  });
+
+  it("separates workspace pages and preserves agent selections when navigating", async () => {
+    const unified = { globalAgents: [], projects: [], profiles: [], managedCount: 0 };
+    invokeMock.mockResolvedValueOnce(snapshot({ unified }));
+    render(<App />);
+    const sync = await screen.findByRole("button", { name: "Agent configuration" });
+    expect(sync.getAttribute("aria-current")).toBe("page");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Codex" }));
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    expect(screen.getByRole("heading", { name: "Skill directories and Git" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Preview sync" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Skills & commands" }));
+    expect(screen.getByRole("heading", { name: "Skills" })).toBeTruthy();
+    fireEvent.click(sync);
+    expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "Codex" }).checked).toBe(true);
+    expect(sync.getAttribute("aria-current")).toBe("page");
+    expect(invokeMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("explains missing Git while allowing the library setup guide", async () => {
+    invokeMock.mockResolvedValueOnce(
+      snapshot({ repository: null, git: { executable: null, version: null } }),
+    );
+    render(<App />);
+    expect(await screen.findByText("Git is required")).toBeTruthy();
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: "Clone a repository" }).disabled,
+    ).toBe(true);
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: "Choose Git executable" }).disabled,
+    ).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: /I don't have a repository yet/ }));
+    expect(screen.getByText("Create your own library")).toBeTruthy();
+  });
+
+  it("filters skills by name without changing their link state", async () => {
+    invokeMock.mockResolvedValueOnce(
+      snapshot({
+        skills: ["review-diff", "technical-writing"].map((name) => ({
+          name,
+          sourcePath: `/skills/${name}`,
+          links: [
+            {
+              target: "agents",
+              kind: "not_linked" as const,
+              destination: `/home/user/.agents/skills/${name}`,
+            },
+          ],
+        })),
+      }),
+    );
+    render(<App />);
+    const search = await screen.findByLabelText("Find a skill");
+    fireEvent.change(search, { target: { value: "WRITING" } });
+    expect(
+      screen.getByRole("switch", { name: "Shared agents link for technical-writing" }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("switch", { name: "Shared agents link for review-diff" })).toBeNull();
+    fireEvent.change(search, { target: { value: "nonexistent" } });
+    expect(screen.getByText("No skills match your search.")).toBeTruthy();
+    expect(invokeMock).toHaveBeenCalledTimes(1);
+  });
+
   it("previews and applies a project configuration without applying it globally", async () => {
     const project = { id: "project-1", projectId: "backend", root: "/repo", agents: [] };
     const unified = {
@@ -645,6 +753,7 @@ describe("App", () => {
     invokeMock.mockResolvedValueOnce(snapshot({ repository: null }));
     invokeMock.mockReturnValueOnce(pending);
     render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Clone a repository" }));
     fireEvent.change(await screen.findByLabelText("Repository URL"), {
       target: { value: "https://git.example.com/team/library.git" },
     });
@@ -792,7 +901,7 @@ describe("App", () => {
     invokeMock.mockResolvedValueOnce(snapshot({ repository: null }));
     dialogMock.mockResolvedValueOnce("/custom/git");
     render(<App />);
-    fireEvent.click(await screen.findByText("System Git is available"));
+    fireEvent.click(await screen.findByRole("button", { name: "Git settings" }));
     fireEvent.click(await screen.findByRole("button", { name: "Change Git executable" }));
     await waitFor(() =>
       expect(invokeMock).toHaveBeenCalledWith("set_git_executable", {
@@ -843,7 +952,7 @@ describe("App", () => {
     invokeMock.mockResolvedValueOnce(snapshot());
     invokeMock.mockResolvedValueOnce(snapshot({ targets: [...snapshot().targets, custom] }));
     render(<App />);
-    fireEvent.click(await screen.findByText("Skill directories and Git"));
+    fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
     fireEvent.change(screen.getByLabelText("Label"), { target: { value: "My editor" } });
     fireEvent.change(screen.getByLabelText("Skill directory"), {
       target: { value: "/editor/skills" },
@@ -881,7 +990,7 @@ describe("App", () => {
       }),
     );
     render(<App />);
-    fireEvent.click(await screen.findByText("Skill directories and Git"));
+    fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
     const remove = screen.getByRole<HTMLButtonElement>("button", {
       name: "Remove My editor directory from settings",
     });
@@ -900,7 +1009,7 @@ describe("App", () => {
     invokeMock.mockResolvedValueOnce(snapshot({ targets: [...snapshot().targets, custom] }));
     invokeMock.mockResolvedValueOnce(snapshot());
     render(<App />);
-    fireEvent.click(await screen.findByText("Skill directories and Git"));
+    fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
     fireEvent.click(
       screen.getByRole("button", { name: "Remove My editor directory from settings" }),
     );
@@ -966,7 +1075,7 @@ describe("App", () => {
       finish(snapshot({ repository: null }));
       await pending;
     });
-    await screen.findByText("Connect your Git repository.");
+    await screen.findByText("Welcome to Skill Sync");
   });
 
   it("allows old Codex links to be removed without creating new legacy links", async () => {

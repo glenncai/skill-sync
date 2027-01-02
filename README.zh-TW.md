@@ -27,14 +27,14 @@ Repository 可包含以下一種或多種內容：
 | OpenCode 命令     | `commands/opencode/review-diff.md`    |
 | Qoder 命令        | `commands/qoder/git/review.md`        |
 
-1. 在 Skill Sync 中 clone repository，或選擇已設定 `origin` remote 的既有 clone。
+1. 選擇 **Clone a repository** 或 **Use existing repository**。若尚未建立 Library，按 **I don't have a repository yet** 查看建立指南；既有 checkout 須設定 `origin` remote。
 2. 在 **Agent configuration** 選擇 **Global**，或按 **Add project** 綁定 Git 項目。選取 Agent，按 **Preview sync** 並套用。
 3. 編輯中央配置，重新預覽並套用本機同步，使用 Git 提交後按 **Push commits**。
 4. 在另一台電腦 clone 同一個 repository 並設定同步範圍，之後用 **Pull** 取得並套用更新。
 
 Agent 可直接載入已部署的配置，無須 Skill Sync 常駐，部分工具需要重新啟動或重新載入。**Pull** 會自動同步已設定的範圍；沒有背景檔案監聽服務。
 
-遷移流程、原生路徑、命令相容性及衝突處理請見[統一配置指南](docs/unified-configuration.md)。既有目錄開關仍可使用，請參閱[使用指南](docs/usage.md)。
+遷移流程、原生路徑、命令相容性及衝突處理請見[統一配置指南](docs/unified-configuration.md)。透過 **Skills & commands** 操作既有目錄開關，**Settings** 管理 Git 及自訂技能目錄，請參閱[使用指南](docs/usage.md)。
 
 ## 開發
 

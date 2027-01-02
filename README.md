@@ -27,14 +27,14 @@ Keep one or more of these paths in your repository:
 | OpenCode command    | `commands/opencode/review-diff.md`    |
 | Qoder command       | `commands/qoder/git/review.md`        |
 
-1. Clone the repository in Skill Sync, or select an existing clone with an `origin` remote.
+1. Choose **Clone a repository** or **Use existing repository**. If you need to create a library first, open **I don't have a repository yet** for the setup guide. Existing checkouts require an `origin` remote.
 2. In **Agent configuration**, select **Global** or use **Add project** to bind a Git checkout. Choose agents, click **Preview sync**, then apply.
 3. Edit the library, preview and apply local synchronization again, then commit with Git and use **Push commits**.
 4. On another computer, clone the same repository, configure the same scopes, and use **Pull** to receive and deploy updates.
 
 Agents load deployed configuration without Skill Sync running. Some require a restart or reload. **Pull** reconciles configured scopes automatically; there is no background watcher.
 
-See [Unified configuration](docs/unified-configuration.md) for migration, native paths, command compatibility and conflict handling. Legacy directory switches remain available; see [Usage](docs/usage.md).
+See [Unified configuration](docs/unified-configuration.md) for migration, native paths, command compatibility and conflict handling. Use **Skills & commands** for legacy directory switches and **Settings** for Git and custom skill directories; see [Usage](docs/usage.md).
 
 ## Develop
 
