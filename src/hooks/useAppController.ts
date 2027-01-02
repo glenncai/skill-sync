@@ -11,6 +11,8 @@ export type Operation =
   | "link"
   | "targets"
   | "refresh"
+  | "preview-sync"
+  | "preview-import"
   | "sync"
   | "import"
   | "project";
@@ -19,6 +21,7 @@ export function useAppController() {
   const [snapshot, setSnapshot] = useState<AppSnapshot | null>(null);
   const [error, setError] = useState<CommandError | null>(null);
   const [request, setRequest] = useState<{ kind: Operation; background: boolean } | null>(null);
+  const [completed, setCompleted] = useState<Operation | null>(null);
   const [transferId, setTransferId] = useState<number | null>(null);
   const [choosing, setChoosing] = useState(false);
   const [verified, setVerified] = useState(false);
@@ -46,6 +49,7 @@ export function useAppController() {
   const start = useCallback((kind: Operation, work: () => Promise<void>, background = false) => {
     if (inFlight.current) return inFlight.current;
     setRequest({ kind, background });
+    if (!background) setCompleted(null);
     const pending = Promise.resolve()
       .then(work)
       .finally(() => {
@@ -64,6 +68,7 @@ export function useAppController() {
           invalidate();
           try {
             apply(await getAppSnapshot());
+            if (!background) setCompleted("refresh");
           } catch (reason) {
             setError(commandError(reason));
           }
@@ -86,6 +91,7 @@ export function useAppController() {
         };
         try {
           apply(await job(onProgress));
+          setCompleted(kind);
         } catch (reason) {
           acceptingProgress = false;
           setTransferId(null);
@@ -160,6 +166,7 @@ export function useAppController() {
     snapshot,
     error,
     operation: request && !request.background ? request.kind : null,
+    completed,
     busy: request !== null || choosing,
     verified,
     refresh,

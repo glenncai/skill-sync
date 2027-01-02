@@ -32,7 +32,7 @@ export default function AgentCommands({
     <section className="card commands" aria-labelledby={headingId}>
       <div className="section-title">
         <div>
-          <b id={headingId}>{label} commands</b>
+          <h2 id={headingId}>{label} commands</h2>
           <small>Enable all commands on this device.</small>
         </div>
         <button
@@ -56,7 +56,7 @@ export default function AgentCommands({
           <code>{link.destination}</code>
         </dd>
       </dl>
-      <p className="command-status">{STATUS_LABELS[link.kind]}</p>
+      <p className={`command-status status-pill ${link.kind}`}>{STATUS_LABELS[link.kind]}</p>
       {link.kind === "conflict" && (
         <p className="hint">
           {link.detail} Move the commands you want to share into the repository, then move the

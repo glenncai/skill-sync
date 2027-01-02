@@ -67,7 +67,7 @@ export default function UnifiedConfiguration({
   };
 
   const preview = (kind: "sync" | "import") =>
-    run(kind, async () => {
+    run(kind === "sync" ? "preview-sync" : "preview-import", async () => {
       if (kind === "sync") {
         const input = { bindingId, agents };
         setPending({ kind, input, plan: await previewSync(input) });
@@ -95,8 +95,8 @@ export default function UnifiedConfiguration({
     <section className="card unified" aria-labelledby="unified-heading">
       <div className="section-title">
         <div>
-          <b id="unified-heading">Agent configuration</b>
-          <small>Manage instructions, skills, and commands by scope.</small>
+          <h2 id="unified-heading">Agent configuration</h2>
+          <small>Choose where to deploy the library, select agents, then preview changes.</small>
         </div>
         <button disabled={busy || !repositoryAvailable} onClick={() => setShowAdd(!showAdd)}>
           <Plus size={15} /> Add project
@@ -180,6 +180,7 @@ export default function UnifiedConfiguration({
           </div>
         </div>
       )}
+      <h3>Target agents</h3>
       <div className="unified-agents">
         {AGENTS.map((agent) => (
           <label key={agent.id}>
@@ -200,6 +201,7 @@ export default function UnifiedConfiguration({
       </small>
       <div className="actions">
         <button
+          className="primary"
           disabled={busy || (!repositoryAvailable && agents.length > 0)}
           onClick={() => void preview("sync")}
         >
@@ -208,6 +210,11 @@ export default function UnifiedConfiguration({
         {selected && (
           <button
             disabled={busy || selected.agents.length > 0}
+            title={
+              selected.agents.length > 0
+                ? "Disable agents and apply sync before removing this binding."
+                : undefined
+            }
             onClick={() =>
               void run("project", async () => {
                 const next = await removeProject(selected.id);
@@ -221,7 +228,8 @@ export default function UnifiedConfiguration({
         )}
       </div>
       <div className="unified-import">
-        <label htmlFor="import-agent">Import existing configuration</label>
+        <h3>Import existing configuration</h3>
+        <label htmlFor="import-agent">Source agent</label>
         <div className="actions">
           <select
             id="import-agent"
@@ -243,7 +251,10 @@ export default function UnifiedConfiguration({
             Preview import
           </button>
         </div>
-        <small>Import copies files into the central library. Commit them with Git.</small>
+        <small>
+          Copy existing agent files into your library. Review and commit the imported files with
+          Git.
+        </small>
       </div>
       {pending && (
         <Preview pending={pending} busy={busy} onCancel={() => setPending(null)} onApply={apply} />
