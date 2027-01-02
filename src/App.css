@@ -245,6 +245,49 @@ input[type="checkbox"] {
   gap: 4px;
 }
 
+.github-action {
+  display: flex;
+  align-items: center;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.github-button {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+}
+
+.github-button img {
+  display: block;
+  flex-shrink: 0;
+}
+
+.github-error {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 8px);
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(260px, calc(100vw - 32px));
+  padding: 8px 10px;
+  color: var(--danger);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px #17233820;
+  font-size: 13px;
+}
+
+.github-error button {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 4px;
+  flex-shrink: 0;
+}
+
 .app-scroll {
   min-height: 0;
   overflow: auto;
