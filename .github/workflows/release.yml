@@ -1,10 +1,13 @@
 name: Release
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
   group: release
+  queue: max
   cancel-in-progress: false
 
 permissions:
@@ -20,6 +23,7 @@ jobs:
     outputs:
       tag: ${{ steps.version.outputs.tag }}
       prerelease: ${{ steps.version.outputs.prerelease }}
+      should-release: ${{ steps.plan.outputs.should-release }}
     steps:
       - name: Require main
         if: github.ref != 'refs/heads/main'
@@ -48,8 +52,46 @@ jobs:
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
 
+      - name: Plan release
+        id: plan
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          releases=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
+            jq -sc --arg tag "$TAG" '[.[][] | select(.tag_name == $tag)]')
+          count=$(jq 'length' <<< "$releases")
+          if [[ "$count" -gt 1 ]]; then
+            echo "::error::Ambiguous releases exist for $TAG."
+            exit 1
+          fi
+
+          remote_tag=$(git ls-remote --refs origin "refs/tags/$TAG")
+          if [[ -z "$remote_tag" ]]; then
+            if [[ "$count" -ne 0 ]]; then
+              echo "::error::Release $TAG exists without a corresponding tag."
+              exit 1
+            fi
+            should_release=true
+          elif jq -e 'any(.[]; .draft == false)' <<< "$releases" > /dev/null; then
+            echo "::notice::Release $TAG already published. Running CI only."
+            should_release=false
+          else
+            git fetch --no-tags origin "refs/tags/$TAG"
+            if [[ "$(git rev-parse 'FETCH_HEAD^{commit}')" == "$GITHUB_SHA" ]]; then
+              echo "::notice::Resuming the release for $TAG at the same commit."
+              should_release=true
+            else
+              echo "::notice::Tag $TAG already belongs to another commit. Running CI only; bump the version for a new release."
+              should_release=false
+            fi
+          fi
+          echo "should-release=$should_release" >> "$GITHUB_OUTPUT"
+
   native-test:
-    name: Verify release (${{ matrix.name }})
+    name: CI (${{ matrix.name }})
     needs: prepare
     strategy:
       fail-fast: false
@@ -104,10 +146,14 @@ jobs:
         working-directory: src-tauri
       - name: Verify OpenCode v1 and v2 discovery
         run: npm run verify:opencode:matrix
+      - name: Build native application (CI-only run)
+        if: needs.prepare.outputs.should-release == 'false'
+        run: npm run tauri build -- --no-bundle
 
   tag-and-release:
     name: Create tag and draft release
     needs: [prepare, native-test]
+    if: needs.prepare.outputs.should-release == 'true'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
