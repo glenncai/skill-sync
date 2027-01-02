@@ -85,7 +85,7 @@ export function StatusDock({
       <div className="status-inner">
         {error && (
           <div className="status-error" role="alert">
-            <AlertCircle size={17} aria-hidden="true" />
+            <AlertCircle size={16} aria-hidden="true" />
             <b>{error.message}</b>
             {error.detail && (
               <details className="status-details" key={error.detail}>
@@ -109,7 +109,7 @@ export function StatusDock({
           </div>
         ) : (
           !error && (
-            <div className="status-ready" role="status">
+            <div className={verified ? "status-ready" : "status-checking"} role="status">
               {verified ? (
                 <CheckCircle2 size={16} aria-hidden="true" />
               ) : (
